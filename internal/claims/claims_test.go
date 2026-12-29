@@ -509,7 +509,7 @@ func TestDocumentSetAgainstItsOwnSnapshot(t *testing.T) {
 
 func TestAgingCSVHasNoFormulaInjectionAndPlainAmounts(t *testing.T) {
 	l := New()
-	e := mustAppend(t, l, Input{Kind: KindOpen, Header: &HeaderInput{Patient: "=HYPERLINK(1)", Insurer: "Acme", Admit: "2026-12-01"}}, at(0))
+	e := mustAppend(t, l, Input{Kind: KindOpen, Header: &HeaderInput{Patient: "=HYPERLINK(1)", Insurer: "@Acme", Admit: "2026-12-01"}}, at(0))
 	billedApprovedPaid(t, l, e.Case, "1,23,456.78", "1,00,000", "", "")
 	a, _ := l.Aging("insurer", at(500), at(500))
 	var b strings.Builder
@@ -517,7 +517,7 @@ func TestAgingCSVHasNoFormulaInjectionAndPlainAmounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := b.String()
-	if !strings.Contains(out, "'=HYPERLINK") || !strings.Contains(out, ",123456.78,100000.00,") {
+	if !strings.Contains(out, "'=HYPERLINK") || !strings.Contains(out, "\n'@Acme,") || !strings.Contains(out, ",123456.78,100000.00,") {
 		t.Fatalf("csv:\n%s", out)
 	}
 }
@@ -530,4 +530,63 @@ func settingsInput(s Settings) SettingsInput {
 		in.Packages = append(in.Packages, PackageInput{Network: p.Network, Code: p.Code, Name: p.Name, Rate: p.Rate.String(), Effective: p.Effective})
 	}
 	return in
+}
+
+func TestAgingAsOfAPastDateIgnoresWhatHappenedLater(t *testing.T) {
+	l := New()
+	later := time.Date(2026, 12, 29, 12, 0, 0, 0, IST)
+	paid := openCase(t, l, "Acme", "")
+	billedApprovedPaid(t, l, paid, "5000", "5000", "", "") // billed, submitted, approved on 1 Dec
+	mustAppend(t, l, Input{Case: paid, Kind: KindPayment, Amount: "5000", OccurredAt: "2026-12-20T10:00"}, later)
+	sentLate := openCase(t, l, "Acme", "")
+	mustAppend(t, l, Input{Case: sentLate, Kind: KindBill, Amount: "3000", OccurredAt: stamp(100)}, at(100))
+	mustAppend(t, l, Input{Case: sentLate, Kind: KindSubmit, OccurredAt: "2026-12-05T10:00"}, later)
+
+	// As of 3 December: the payment of 20 December and the submission of 5 December had not happened.
+	dec3, _ := ParseDay("2026-12-03")
+	a, _ := l.Aging("insurer", dec3, later)
+	if a.Settled != 0 || len(a.Groups) != 1 || len(a.Groups[0].Rows) != 1 || a.Groups[0].Rows[0].Case != paid {
+		t.Fatalf("as of 3 Dec: settled %d groups %+v", a.Settled, a.Groups)
+	}
+	if g := a.Groups[0]; g.Outstanding != 500000 || g.Rows[0].Days != 2 || a.Total != 500000 {
+		t.Errorf("as of 3 Dec the ₹5,000 approval was unpaid, 2 days old: %+v", g)
+	}
+	if len(a.Unsubmitted) != 1 || a.Unsubmitted[0].Case != sentLate {
+		t.Errorf("as of 3 Dec %s was billed but not submitted: %+v", sentLate, a.Unsubmitted)
+	}
+	// Today: paid is settled and the late one is pending against its bill.
+	a, _ = l.Aging("insurer", later, later)
+	if a.Settled != 1 || len(a.Unsubmitted) != 0 || a.Total != 300000 {
+		t.Errorf("today: settled %d unsubmitted %d total %d", a.Settled, len(a.Unsubmitted), a.Total)
+	}
+}
+
+func TestAnOverpaidClaimIsNotNettedAgainstWhatOthersOwe(t *testing.T) {
+	l := New()
+	owing := openCase(t, l, "Acme", "")
+	billedApprovedPaid(t, l, owing, "5000", "5000", "1000", "") // ₹4,000 owed
+	twice := openCase(t, l, "Acme", "")
+	billedApprovedPaid(t, l, twice, "7000", "7000", "7000", "")
+	mustAppend(t, l, Input{Case: twice, Kind: KindPayment, Amount: "7000", OccurredAt: stamp(301)}, at(301)) // typed twice
+	cut := openCase(t, l, "Acme", "")
+	billedApprovedPaid(t, l, cut, "10000", "8000", "8000", "") // ₹2,000 cut with no reason
+	over := openCase(t, l, "Acme", "")
+	billedApprovedPaid(t, l, over, "10000", "8000", "8000", "")
+	mustAppend(t, l, Input{Case: over, Kind: KindDeduction, Amount: "3000", Category: "Other", OccurredAt: stamp(250)}, at(250)) // ₹1,000 too much
+
+	a, _ := l.Aging("insurer", at(400), at(400))
+	g := a.Groups[0]
+	if g.Outstanding != 400000 || g.ByBucket[0] != 400000 || a.Total != 400000 {
+		t.Errorf("₹4,000 is owed; the ₹7,000 overpaid elsewhere must not cancel it: outstanding %d bucket %d total %d", g.Outstanding, g.ByBucket[0], a.Total)
+	}
+	if g.Unexplained != 200000 {
+		t.Errorf("₹2,000 was cut with no reason; an over-counted deduction elsewhere must not cancel it: %d", g.Unexplained)
+	}
+	found := false
+	for _, r := range g.Rows {
+		found = found || (r.Case == twice && r.Outstanding == -700000)
+	}
+	if !found {
+		t.Error("the overpaid claim must still show on its own row")
+	}
 }

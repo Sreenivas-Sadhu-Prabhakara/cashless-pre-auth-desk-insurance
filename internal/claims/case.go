@@ -2,6 +2,7 @@ package claims
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 )
@@ -117,7 +118,11 @@ func byOccurred(es []Entry) {
 }
 
 // Case replays one case as of now. ok is false if there is no such case.
-func (l *Ledger) Case(id string, now time.Time) (Case, bool) {
+func (l *Ledger) Case(id string, now time.Time) (Case, bool) { return l.caseUpTo(id, now, time.Time{}) }
+
+// caseUpTo replays only what had happened before cutoff, when cutoff is set,
+// so a report as of a past date is not changed by payments made since.
+func (l *Ledger) caseUpTo(id string, now, cutoff time.Time) (Case, bool) {
 	h := l.header(id)
 	if h == nil {
 		return Case{}, false
@@ -133,6 +138,9 @@ func (l *Ledger) Case(id string, now time.Time) (Case, bool) {
 	}
 
 	standing := l.Effective(id)
+	if !cutoff.IsZero() {
+		standing = slices.DeleteFunc(standing, func(e Entry) bool { return e.Kind != KindOpen && !e.OccurredAt.Before(cutoff) })
+	}
 	byOccurred(standing)
 
 	c.Timers = timers(standing, now)

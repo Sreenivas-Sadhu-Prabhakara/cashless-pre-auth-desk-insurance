@@ -29,6 +29,10 @@ func testServer(t *testing.T) (*Server, string) {
 func call(t *testing.T, s *Server, method, url, body string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	req := httptest.NewRequest(method, url, strings.NewReader(body))
+	req.Host = "127.0.0.1:20696" // as the browser sends it; the server refuses any other name
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	out := map[string]any{}
@@ -126,6 +130,9 @@ func TestDamagedDataFileIsRefused(t *testing.T) {
 		"empty":   "",
 		"cut off": `{"settings":{},"entries":[{"seq":1,"case":"C-0001","kind":"open","header":{}}`,
 		"gap":     `{"settings":{},"entries":[{"seq":2,"case":"C-0001","kind":"open","header":{}}]}`,
+		// JSON that is not this desk's ledger used to open as an empty desk, and the next save overwrote it.
+		"not ours": `{"version":1,"cases":[{"id":"C-0001"}]}`,
+		"null":     `null`,
 	} {
 		path := filepath.Join(dir, strings.ReplaceAll(name, " ", "")+".json")
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -133,6 +140,40 @@ func TestDamagedDataFileIsRefused(t *testing.T) {
 		}
 		if _, err := OpenStore(path); err == nil {
 			t.Errorf("%s data file opened", name)
+		}
+		if raw, _ := os.ReadFile(path); string(raw) != content {
+			t.Errorf("%s data file was changed", name)
+		}
+	}
+}
+
+func TestAnotherSiteCannotWriteOrRead(t *testing.T) {
+	s, _ := testServer(t)
+	open := `{"kind":"open","header":{"patient":"FORGED","insurer":"Acme","admit":"2026-12-20"}}`
+	// A form or fetch from another site can send text/plain without asking first.
+	for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", "multipart/form-data", ""} {
+		req := httptest.NewRequest("POST", "/api/entry", strings.NewReader(open))
+		req.Host = "127.0.0.1:20696"
+		if ct != "" {
+			req.Header.Set("Content-Type", ct)
+		}
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("a %q post answered %d", ct, rec.Code)
+		}
+	}
+	if _, out := call(t, s, "GET", "/api/state", ""); len(out["cases"].([]any)) != 0 {
+		t.Fatal("a cross-site post added a case")
+	}
+	// DNS rebinding: a page's own name pointed at 127.0.0.1.
+	for host, want := range map[string]int{"evil.example:20696": 403, "localhost:20696": 200, "127.0.0.1:20696": 200, "[::1]:20696": 200} {
+		req := httptest.NewRequest("GET", "/api/state", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("Host %s answered %d, want %d", host, rec.Code, want)
 		}
 	}
 }

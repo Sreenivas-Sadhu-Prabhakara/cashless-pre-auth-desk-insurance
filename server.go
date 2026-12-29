@@ -2,9 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"mime"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -46,6 +49,25 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
+	// A web page elsewhere can point a name of its own at 127.0.0.1 and read
+	// the patient list through it. Only an IP address or localhost is answered.
+	host := r.Host
+	if h, _, err := net.SplitHostPort(r.Host); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if host != "localhost" && net.ParseIP(host) == nil {
+		writeError(w, http.StatusForbidden, errors.New("open the desk by its address, such as http://127.0.0.1:8080"))
+		return
+	}
+	// Every change is JSON, so a form or a text/plain post from another site
+	// cannot add an entry to the log, where it could never be deleted.
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
+			writeError(w, http.StatusUnsupportedMediaType, errors.New("changes are sent as JSON"))
+			return
+		}
+	}
 	s.mux.ServeHTTP(w, r)
 }
 

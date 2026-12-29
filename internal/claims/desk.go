@@ -98,7 +98,7 @@ func WriteAgingCSV(w io.Writer, a Aging) error {
 		return s + "." + strconv.FormatInt(r/10, 10) + strconv.FormatInt(r%10, 10)
 	}
 	row := func(r AgingRow) []string {
-		return []string{r.Payer, r.Case, safeCell(r.Patient), safeCell(r.ClaimNo), r.Status, r.Submitted, strconv.Itoa(r.Days), r.Bucket, r.Basis,
+		return []string{safeCell(r.Payer), r.Case, safeCell(r.Patient), safeCell(r.ClaimNo), r.Status, r.Submitted, strconv.Itoa(r.Days), r.Bucket, r.Basis,
 			plain(r.Billed), plain(r.Approved), plain(r.Deducted), plain(r.Unexplained), plain(r.Received), plain(r.TDS), plain(r.Outstanding), strconv.Itoa(r.OpenIssues)}
 	}
 	for _, g := range a.Groups {

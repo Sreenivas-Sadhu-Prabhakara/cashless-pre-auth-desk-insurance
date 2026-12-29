@@ -86,8 +86,13 @@ func (l *Ledger) Aging(by string, asOf time.Time, now time.Time) (Aging, error) 
 	}
 	groups := map[string]*AgingGroup{}
 	counts := map[string]map[string]int{}
+	cutoff := DayOf(asOf).AddDate(0, 0, 1) // only what had happened by the end of the as-of day
+	at := now
+	if !at.Before(cutoff) {
+		at = cutoff.Add(-time.Second)
+	}
 	for _, id := range l.CaseIDs() {
-		c, _ := l.Case(id, now)
+		c, _ := l.caseUpTo(id, at, cutoff)
 		r := c.Recon
 		if !r.HasBill {
 			out.Unbilled = append(out.Unbilled, id)
@@ -130,16 +135,19 @@ func (l *Ledger) Aging(by string, asOf time.Time, now time.Time) (Aging, error) 
 		}
 		counts[key][payer]++
 		g.Rows = append(g.Rows, row)
-		g.Unexplained += r.Unexplained
+		// An overpaid claim or an over-counted deduction shows on its own row; it is
+		// never netted against what the payer still owes on its other claims.
+		owed := max(r.Outstanding, 0)
+		g.Unexplained += max(r.Unexplained, 0)
 		switch {
 		case r.Denied:
-			g.Denied += r.Outstanding
+			g.Denied += owed
 		case r.Basis == "billed":
-			g.Pending += r.Outstanding
-			g.ByBucket[bi] += r.Outstanding
+			g.Pending += owed
+			g.ByBucket[bi] += owed
 		default:
-			g.Outstanding += r.Outstanding
-			g.ByBucket[bi] += r.Outstanding
+			g.Outstanding += owed
+			g.ByBucket[bi] += owed
 		}
 	}
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,6 +47,12 @@ func OpenStore(path string) (*Store, error) {
 	if len(raw) == 0 {
 		// An empty file is a cut-off one, not a new ledger. Opening it as new would hide the loss.
 		return nil, fmt.Errorf("the data file %s is empty: put your backup copy in its place, or delete the file to start a new ledger", absolute)
+	}
+	// A file that is JSON but not this desk's ledger (another tool's file, or
+	// "null") must not open as an empty desk and be overwritten by the next save.
+	var shape map[string]json.RawMessage
+	if json.Unmarshal(raw, &shape) == nil && (shape["settings"] == nil || !bytes.HasPrefix(bytes.TrimSpace(shape["entries"]), []byte("["))) {
+		return nil, fmt.Errorf("the data file %s is JSON but not this desk's ledger: put your backup copy in its place; the tool has not changed it", absolute)
 	}
 	loaded := claims.New()
 	if err := json.Unmarshal(raw, loaded); err != nil {
