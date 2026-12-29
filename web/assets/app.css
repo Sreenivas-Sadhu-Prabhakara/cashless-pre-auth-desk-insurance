@@ -34,9 +34,9 @@ input:focus, textarea:focus { outline: 2px solid var(--tool); outline-offset: 1p
 .chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: .72rem;
   padding: 3px 8px; border-radius: 6px; white-space: nowrap; border: 1px solid var(--line-2);
   background: var(--surface-2); color: var(--ink-2); text-transform: uppercase; letter-spacing: .03em; }
-.chip.overdue, .chip.late, .chip.missing, .chip.answered-late { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
-.chip.pending, .chip.open, .chip.no-deadline, .chip.untimed, .chip.unanswered { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
-.chip.within, .chip.answered { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.chip.overdue, .chip.late, .chip.missing, .chip.answered-late { color: color-mix(in srgb, var(--bad) 80%, var(--ink)); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.chip.pending, .chip.open, .chip.no-deadline, .chip.untimed, .chip.unanswered { color: color-mix(in srgb, var(--warn) 70%, var(--ink)); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.chip.within, .chip.answered { color: color-mix(in srgb, var(--ok) 75%, var(--ink)); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 
 /* desk, timers, issues */
 ul.desk, ul.timers, ul.issues, ul.warnings { list-style: none; padding: 0; margin: 0; }
