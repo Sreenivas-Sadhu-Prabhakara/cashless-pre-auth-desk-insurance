@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+<title>Cashless Pre-Auth Desk &amp; Insurance Receivables Tracker · Open MSME</title>
+<meta name="description" content="A free, offline desk for small Indian hospitals and clinics that times every cashless authorisation request, keeps the pre-auth and final-bill document sets, and ages every TPA and insurer claim with its deductions, denials and billed vs approved vs received.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Cashless Desk <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Health · India · TPA and insurer cashless</p>
+    <h1>Cashless pre-auth desk and insurance receivables tracker</h1>
+    <p class="lede">Cashless cases pile up as unpaid TPA receivables for 60 to 120 days. Pre-auths stall for a missing document, deductions and denials go uncontested, and nobody can say which insurer owes how much or for how long. This desk keeps one append-only file per case and answers all of that from it.</p>
+    <div class="who">
+      <span class="pill">Small hospitals, eye, dental and specialty clinics</span>
+      <span class="pill reg">IRDAI Master Circular on Health Insurance Business, 2024</span>
+      <span class="pill">One binary, runs on your own machine</span>
+    </div>
+  </section>
+
+  <div class="prose">
+
+    <h2>What it does</h2>
+    <div class="featgrid">
+      <div class="feat"><h3>Captures the case</h3><p>Patient reference, insurer, TPA, policy and claim numbers, and your package. Your hospital's ROHINI ID, the package rate and the document lists are copied into the case when it is opened, so a later change to a setting cannot rewrite it.</p></div>
+      <div class="feat"><h3>Times every request</h3><p>The initial pre-authorisation and the discharge request each get a clock against the limit you have confirmed. A request with no decision is timed against the current time, and a query does not stop the clock.</p></div>
+      <div class="feat"><h3>Keeps the document sets</h3><p>A pre-auth set and a final-bill set per case, ticked off as they come in. An empty list reads as "no list", never as "complete".</p></div>
+      <div class="feat"><h3>Reconciles the money</h3><p>Billed, less each deduction with its reason, against approved, less received and TDS withheld. Any rupee cut with no reason on file is shown, and the case is never called settled while one remains.</p></div>
+      <div class="feat"><h3>Ages the receivables</h3><p>By insurer or by TPA, in 30-day bands since submission. Claims billed but not yet submitted, and denied claims, are listed on their own, so nothing silently drops out of the total.</p></div>
+      <div class="feat"><h3>Runs the reply clock</h3><p>Every query, deduction and denial gets a reply deadline from the days you set. If no days are set it says "no deadline", never "on time".</p></div>
+    </div>
+
+    <h2>A worked example (made up)</h2>
+    <p>Every name and figure below is invented to show the arithmetic. Do not copy them.</p>
+    <pre tabindex="0"><code>Case C-0001 · cataract, package CAT-SICS at ₹18,000.00 (a made-up rate)
+
+Initial pre-auth   requested 20 Dec 10:00   approved 11:05   65 min  LATE, 5 min past 60
+Discharge          requested 22 Dec 09:00   approved 11:30  150 min  within 180
+
+Final bill                                   ₹21,350.00
+less  Non-payable item (consumables)        − ₹1,150.00
+less  Package or tariff rate difference     − ₹2,000.00
+less  cut with no reason recorded           − ₹1,000.00   ← shown in red
+Approved (settlement letter)                 ₹17,200.00
+less  received                              − ₹15,480.00
+less  TDS withheld                           − ₹1,720.00
+Outstanding                                       ₹0.00
+
+Status: "Paid, but part of the deduction has no reason", not "Settled".
+Approved is ₹800.00 below the package rate the case was opened at.
+Deductions recorded 27 Dec with 15 reply days set: reply due 11 Jan 2027.</code></pre>
+    <p>The tool reached each of these figures in a real browser, and they match the hand calculation. Once the settlement letter's reason for the last ₹1,000.00 was recorded, and both deductions were answered, the case read "Settled".</p>
+
+    <h2>The rules it uses</h2>
+    <ul>
+      <li><strong>Cashless authorisation times.</strong> The IRDAI Master Circular on Health Insurance Business (May 2024) is reported to require a decision on a cashless pre-authorisation within one hour of the request, and final authorisation within three hours of the discharge request, from 31 July 2024. These are the defaults: 60 and 180 minutes. This tool's builders read them in press reports, not in the circular itself, so the desk must confirm each one. Until it does, every clock using it says so, and its case file prints as a draft.</li>
+      <li><strong>ROHINI.</strong> The Registry of Hospitals in the Network of Insurance, kept by the Insurance Information Bureau of India. The tool stores and prints your ID exactly as typed. It does not check the format or whether the ID is current.</li>
+      <li><strong>Package rates (PPN and others).</strong> These are your hospital's own agreed rates. None are shipped: you type them in.</li>
+      <li><strong>Reply deadlines, aging bands and document lists</strong> are your settings or this tool's own conventions. They do not come from any regulation.</li>
+    </ul>
+
+    <h2>How to run it</h2>
+    <ol class="steps">
+      <li>Install Go 1.25 or later.</li>
+      <li>Download the source from the repository and build it: <code>go build -o cashless-desk .</code></li>
+      <li>Run <code>./cashless-desk -addr 127.0.0.1:8080 -data ./cashless-pre-auth-desk-insurance-data.json</code> and open the address it prints.</li>
+      <li>Under Settings: enter your hospital name, ROHINI ID and package rates. Check the two time limits and confirm them. Set your reply days.</li>
+    </ol>
+    <pre tabindex="0"><code>git clone https://github.com/sreenivas-sadhu-prabhakara/cashless-pre-auth-desk-insurance
+cd cashless-pre-auth-desk-insurance
+go build -o cashless-desk .
+./cashless-desk</code></pre>
+
+    <h2>What it does not do</h2>
+    <ul>
+      <li>It sends nothing anywhere. It does not file a pre-auth, talk to a TPA portal, or check a policy. Every figure is what the desk typed in.</li>
+      <li>It does not produce any insurer's or IRDAI's prescribed form. The document lists are working checklists.</li>
+      <li>It holds no time limit for enhancement requests, and no deadline for an insurer to settle a claim.</li>
+      <li>It does not work out TDS. You record what the insurer withheld.</li>
+      <li>One desk, one computer. There is no sync between machines.</li>
+    </ul>
+
+    <h2>Related tools</h2>
+    <p>For patient records, see the <a href="https://sreenivas-sadhu-prabhakara.github.io/abha-linked-solo-clinic-emr/">ABHA-Linked Solo Clinic EMR</a>. For a dental practice's treatment plans, see <a href="https://sreenivas-sadhu-prabhakara.github.io/dental-chair-odontogram-treatment-plan/">Dental Chair</a>. Every tool is listed in the <a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">Open MSME catalog</a>.</p>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span>No network access. No accounts. Your data stays on your machine.</span>
+  </div>
+</footer>
+<script src="assets/ui.js"></script>
+</body>
+</html>

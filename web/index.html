@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>Cashless Pre-Auth Desk &amp; Insurance Receivables · Open MSME</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Cashless Desk <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <span class="tag" id="data-file" title="Where the desk's data is stored"></span>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Health · India · TPA and insurer cashless</p>
+    <h1>Cashless pre-auth desk and insurance receivables tracker</h1>
+    <p class="lede">Capture each cashless case with your ROHINI details and package, keep the pre-auth and final-bill document sets, time every authorisation request, and age every claim by insurer or TPA with its deductions, denials, reply deadlines and billed vs approved vs received.</p>
+    <div class="who">
+      <span class="pill">Small hospitals, eye, dental and specialty clinics</span>
+      <span class="pill reg">IRDAI Master Circular on Health Insurance Business, 2024</span>
+      <span class="pill">Runs on your machine · times in IST</span>
+    </div>
+  </section>
+
+  <nav class="tabs seg" aria-label="Sections">
+    <button type="button" data-tab="desk" aria-pressed="true">Desk</button>
+    <button type="button" data-tab="new" aria-pressed="false">New case</button>
+    <button type="button" data-tab="case" aria-pressed="false">Case file</button>
+    <button type="button" data-tab="aging" aria-pressed="false">Receivables</button>
+    <button type="button" data-tab="settings" aria-pressed="false">Settings</button>
+  </nav>
+
+  <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+  <div class="draft-banner" id="unconfirmed" hidden></div>
+
+  <!-- ───────── desk ───────── -->
+  <section class="card panel" id="panel-desk">
+    <h2>What is waiting, worst first</h2>
+    <p class="hint">Authorisation clocks past their limit, replies past their deadline, then clocks still running, open queries and missing documents. Refreshed every half minute while this tab is open. <span id="desk-now"></span></p>
+    <ul class="desk" id="desk-list"></ul>
+    <p class="empty" id="desk-empty" hidden></p>
+  </section>
+
+  <!-- ───────── new case ───────── -->
+  <section class="card panel" id="panel-new" hidden>
+    <h2>Capture a cashless case</h2>
+    <form id="new-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="n-patient">Patient reference <span class="hint">the IP or MR number is safer than a name</span></label>
+          <div class="inp"><input type="text" id="n-patient" required placeholder="IP/2026/0001"></div>
+        </div>
+        <div class="field">
+          <label for="n-admit">Admitted on</label>
+          <div class="inp"><input type="date" id="n-admit" required></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="n-insurer">Insurer</label>
+          <div class="inp"><input type="text" id="n-insurer" required list="insurer-names" placeholder="the insurance company"></div>
+        </div>
+        <div class="field">
+          <label for="n-tpa">TPA <span class="hint">leave empty if the insurer handles it directly</span></label>
+          <div class="inp"><input type="text" id="n-tpa" list="tpa-names" placeholder="the third-party administrator"></div>
+        </div>
+      </div>
+      <datalist id="insurer-names"></datalist>
+      <datalist id="tpa-names"></datalist>
+      <div class="row2">
+        <div class="field">
+          <label for="n-policy">Policy or health-card number</label>
+          <div class="inp"><input type="text" id="n-policy"></div>
+        </div>
+        <div class="field">
+          <label for="n-claim">Claim or intimation number <span class="hint">if already given</span></label>
+          <div class="inp"><input type="text" id="n-claim"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="n-package">Package <span class="hint">from your package list under Settings</span></label>
+        <select id="n-package"></select>
+      </div>
+      <p class="note" id="n-snapshot"></p>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Open the case</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────── case file ───────── -->
+  <section class="card panel" id="panel-case" hidden>
+    <h2>Case file</h2>
+    <div class="row2">
+      <div class="field">
+        <label for="c-pick">Case</label>
+        <select id="c-pick"></select>
+      </div>
+      <div class="field">
+        <label for="c-filter">Find <span class="hint">by case, patient reference or payer</span></label>
+        <div class="inp"><input type="text" id="c-filter"></div>
+      </div>
+    </div>
+    <p class="empty" id="c-empty">No case yet. Open one under New case.</p>
+    <div id="c-body" hidden>
+      <p class="draft-stamp" id="c-draft" hidden>DRAFT: a time limit used on this case was not confirmed by the desk when the request was recorded.</p>
+      <div class="casehead" id="c-head"></div>
+
+      <h3 class="sub">Billed vs approved vs received</h3>
+      <div class="tablewrap" tabindex="0"><table class="breakdown" id="c-recon"><tbody></tbody></table></div>
+      <ul class="warnings" id="c-warn"></ul>
+
+      <h3 class="sub">Authorisation clocks</h3>
+      <ul class="timers" id="c-timers"></ul>
+
+      <h3 class="sub">Queries, deductions and denials</h3>
+      <ul class="issues" id="c-issues"></ul>
+
+      <h3 class="sub">Document sets</h3>
+      <p class="hint">Checked against the list this case was opened with. The lists are your own working lists, not an insurer's prescribed list: ask each insurer or TPA what it requires.</p>
+      <div class="docsets">
+        <div><h4>Pre-authorisation</h4><ul class="ticks" id="c-docs-pre"></ul></div>
+        <div><h4>Final bill and claim</h4><ul class="ticks" id="c-docs-final"></ul></div>
+      </div>
+
+      <h3 class="sub" id="e-title">Record what happened</h3>
+      <form id="entry-form" autocomplete="off">
+        <p class="correcting" id="e-correcting" hidden></p>
+        <div class="row2">
+          <div class="field">
+            <label for="e-kind">What</label>
+            <select id="e-kind">
+              <option value="request">Authorisation requested</option>
+              <option value="decision">Insurer or TPA answered</option>
+              <option value="bill">Final bill</option>
+              <option value="submit">Claim file submitted</option>
+              <option value="deduction">Deduction, with its reason</option>
+              <option value="reply">Hospital replied or contested</option>
+              <option value="payment">Payment received</option>
+              <option value="open">Case details</option>
+              <option value="void">Strike out an entry made in error</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-when">When it happened <span class="hint">IST; leave empty for now, taken when you save</span></label>
+            <div class="inp"><input type="datetime-local" id="e-when" step="60"></div>
+          </div>
+        </div>
+        <div class="row2" data-for="request decision">
+          <div class="field">
+            <label for="e-stage">Stage</label>
+            <select id="e-stage">
+              <option value="initial">Initial pre-authorisation</option>
+              <option value="enhancement">Enhancement during the stay</option>
+              <option value="discharge">Final authorisation at discharge</option>
+              <option value="claim">After the claim was submitted</option>
+            </select>
+          </div>
+          <div class="field" data-for="decision">
+            <label for="e-outcome">Answer</label>
+            <select id="e-outcome">
+              <option value="approved">Approved</option>
+              <option value="query">Query raised</option>
+              <option value="denied">Denied</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2" data-for="request decision bill deduction payment">
+          <div class="field">
+            <label for="e-amount" id="e-amount-label">Amount</label>
+            <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="e-amount" inputmode="decimal" placeholder="1,25,000.00"></div>
+          </div>
+          <div class="field" data-for="payment">
+            <label for="e-tds">TDS withheld <span class="hint">claimed back as tax credit</span></label>
+            <div class="inp has-pre"><span class="pre">₹</span><input type="text" id="e-tds" inputmode="decimal" placeholder="0.00"></div>
+          </div>
+          <div class="field" data-for="deduction">
+            <label for="e-category">Reason heading</label>
+            <select id="e-category"></select>
+          </div>
+        </div>
+        <div class="field" data-for="reply">
+          <label for="e-target">In answer to</label>
+          <select id="e-target"></select>
+        </div>
+        <div class="field" data-for="decision bill submit reply payment">
+          <label for="e-ref">Reference <span class="hint">letter number, UTR, courier or portal reference</span></label>
+          <div class="inp"><input type="text" id="e-ref"></div>
+        </div>
+        <div class="field" data-for="request decision bill submit deduction reply payment">
+          <label for="e-note" id="e-note-label">Note</label>
+          <div class="inp"><input type="text" id="e-note"></div>
+        </div>
+        <div data-for="open" class="openfields">
+          <div class="row2">
+            <div class="field"><label for="o-patient">Patient reference</label><div class="inp"><input type="text" id="o-patient"></div></div>
+            <div class="field"><label for="o-admit">Admitted on</label><div class="inp"><input type="date" id="o-admit"></div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="o-insurer">Insurer</label><div class="inp"><input type="text" id="o-insurer" list="insurer-names"></div></div>
+            <div class="field"><label for="o-tpa">TPA</label><div class="inp"><input type="text" id="o-tpa" list="tpa-names"></div></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="o-policy">Policy or health-card number</label><div class="inp"><input type="text" id="o-policy"></div></div>
+            <div class="field"><label for="o-claim">Claim or intimation number</label><div class="inp"><input type="text" id="o-claim"></div></div>
+          </div>
+          <div class="field"><label for="o-package">Package</label><select id="o-package"></select></div>
+          <label class="check" for="o-refresh"><input type="checkbox" id="o-refresh"> Use the package's current rate from Settings (otherwise the rate the case was opened at is kept)</label>
+        </div>
+        <div class="field" data-for="correction">
+          <label for="e-reason">Why this correction</label>
+          <div class="inp"><input type="text" id="e-reason" placeholder="typed 6,000 for 60,000"></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" type="submit" id="e-save">Record it</button>
+          <button class="btn ghost" type="button" id="e-cancel" hidden>Stop correcting</button>
+        </div>
+        <p class="note">Nothing recorded here is ever edited or deleted. A correction is a new entry that replaces the old one, and the old one stays in the timeline, struck through. The time you save is stamped by this computer's clock and cannot be typed.</p>
+      </form>
+
+      <h3 class="sub">Timeline</h3>
+      <div class="tablewrap" tabindex="0">
+        <table class="breakdown stack" id="c-timeline">
+          <thead><tr><th>#</th><th>What</th><th>Happened</th><th>Recorded</th><th>Details</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="btnrow">
+        <button class="btn ghost" type="button" id="c-print">Print this case file</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── receivables ───────── -->
+  <section class="card panel" id="panel-aging" hidden>
+    <h2>Receivables by insurer or TPA</h2>
+    <div class="row2">
+      <div class="field">
+        <label for="a-by">Group by</label>
+        <select id="a-by">
+          <option value="insurer">Insurer</option>
+          <option value="tpa">TPA (the insurer where there is none)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="a-asof">As of <span class="hint">empty for today</span></label>
+        <div class="inp"><input type="date" id="a-asof"></div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="a-run">Age the claims</button>
+      <a class="btn ghost" id="a-csv" href="api/aging.csv">Download as CSV</a>
+    </div>
+    <div class="counts" id="a-counts"></div>
+    <p class="hint">Age is days since the claim file was submitted. The bands are this tool's own reporting convention. "Approved" amounts are what the insurer said it will pay, less what has been received and TDS withheld; "awaiting approval" amounts are against the bill, because no approved figure is recorded yet. Denied claims are shown apart and are not counted as owed.</p>
+    <div id="a-body"></div>
+  </section>
+
+  <!-- ───────── settings ───────── -->
+  <section class="card panel" id="panel-settings" hidden>
+    <h2>Settings</h2>
+    <p class="hint">Every case copies what it needs from here at the moment it is opened, and every request copies its time limit when it is recorded. Changing a setting never changes a past case.</p>
+
+    <h3 class="sub">Your hospital</h3>
+    <div class="row2">
+      <div class="field">
+        <label for="s-hospital">Hospital or clinic name</label>
+        <div class="inp"><input type="text" id="s-hospital"></div>
+      </div>
+      <div class="field">
+        <label for="s-rohini">ROHINI ID <span class="hint">exactly as on your ROHINI registration</span></label>
+        <div class="inp"><input type="text" id="s-rohini"></div>
+      </div>
+    </div>
+    <p class="note">ROHINI is the Registry of Hospitals in the Network of Insurance kept by the Insurance Information Bureau of India. This tool does not check the ID's format or whether it is current: it prints what you type on every case.</p>
+
+    <h3 class="sub">Authorisation time limits</h3>
+    <p class="hint">The defaults are from press reports of the IRDAI Master Circular on Health Insurance Business (May 2024), in force from 31 July 2024: a decision on a cashless pre-authorisation within one hour of the request, and final authorisation within three hours of the discharge request. This tool's builders did not read the circular itself. Check them against it, then confirm each one. Until you do, every clock using it says so, and its case file prints as a draft.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="s-preauth">Pre-authorisation decision, minutes</label>
+        <div class="inp has-suf"><input type="number" id="s-preauth" min="1" max="1440" step="1"><span class="suf">min</span></div>
+        <label class="check" for="s-preauth-ok"><input type="checkbox" id="s-preauth-ok"> I have checked this against the current circular</label>
+      </div>
+      <div class="field">
+        <label for="s-discharge">Final authorisation at discharge, minutes</label>
+        <div class="inp has-suf"><input type="number" id="s-discharge" min="1" max="1440" step="1"><span class="suf">min</span></div>
+        <label class="check" for="s-discharge-ok"><input type="checkbox" id="s-discharge-ok"> I have checked this against the current circular</label>
+      </div>
+    </div>
+    <p class="hint">No limit is held for an enhancement request; its clock shows the time taken only. A query does not stop any clock in this tool. Whether a query pauses the insurer's clock was not checked.</p>
+
+    <h3 class="sub">Reply deadline</h3>
+    <div class="field">
+      <label for="s-reply">Days to answer a query, deduction or denial <span class="hint">0 means not set</span></label>
+      <div class="inp has-suf"><input type="number" id="s-reply" min="0" max="365" step="1"><span class="suf">days</span></div>
+    </div>
+    <p class="hint">No figure is shipped. Use the period in your agreement with the insurer or TPA, or in the query letter. While it is 0, queries and deductions show "no deadline", never "on time".</p>
+
+    <h3 class="sub">Document lists</h3>
+    <p class="hint">One document per line. The starting lists are this tool's own, not any insurer's or IRDAI's prescribed list.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="s-docs-pre">Pre-authorisation set</label>
+        <textarea id="s-docs-pre" rows="6"></textarea>
+      </div>
+      <div class="field">
+        <label for="s-docs-final">Final bill and claim set</label>
+        <textarea id="s-docs-final" rows="6"></textarea>
+      </div>
+    </div>
+
+    <h3 class="sub">Package rates</h3>
+    <p class="hint">Your hospital's agreed package rates, PPN or otherwise, one per line: <code>network | code | name | rate in rupees | effective date</code>. This tool ships none. A case keeps the rate it was opened at.</p>
+    <div class="field">
+      <label for="s-packages">Packages</label>
+      <textarea id="s-packages" rows="6" placeholder="network | package code | package name | 0.00 | 2026-04-01"></textarea>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="s-save">Save settings</button>
+    </div>
+    <ul class="warnings" id="s-notes"></ul>
+
+    <h3 class="sub">Where your data lives</h3>
+    <p class="hint">Everything is in one JSON file on this computer, readable only by the user account that runs the tool. It holds patient references, policy numbers and claim details: keep it where your patient records are kept, and back it up by copying it. Nothing is sent to any insurer, TPA or government system.</p>
+    <pre tabindex="0" id="data-file-full"></pre>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span>No network access. No accounts. Your data stays on this machine.</span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

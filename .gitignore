@@ -1,0 +1,6 @@
+.tmp/
+*-data.json
+*.json.tmp-*
+/cashless-desk
+/cashless-pre-auth-desk-insurance
+.DS_Store
